@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block title %}Bypass Paketleri - Xcrover Admin{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>🛡️ Bypass Paketleri</h1>
+    <button class="btn btn-primary" onclick="document.getElementById('addModal').classList.add('active')">
+        ➕ Yeni Bypass Paketi Ekle
+    </button>
+</div>
+
+<div class="search-section">
+    <input type="text" id="packageSearch" placeholder="🔍 Paket ara..." onkeyup="handleSearch()">
+</div>
+
+<div class="card">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Paket Adı</th>
+                <th>Versiyon</th>
+                <th>Açıklama</th>
+                <th>İndirme</th>
+                <th>Eklenme Tarihi</th>
+                <th>İşlemler</th>
+            </tr>
+        </thead>
+        <tbody id="packagesTableBody">
+            {% if packages %}
+                {% for pkg in packages %}
+                <tr>
+                    <td><strong>{{ pkg.packageName }}</strong></td>
+                    <td><span class="badge badge-info">v{{ pkg.version }}</span></td>
+                    <td><small>{{ pkg.description[:40] if pkg.description else '-' }}{{ '...' if pkg.description and pkg.description|length > 40 else '' }}</small></td>
+                    <td><a href="{{ pkg.downloadUrl }}" target="_blank" class="link-primary">🔗 İndir</a></td>
+                    <td>{{ pkg.addedAt.strftime('%d.%m.%Y') if pkg.addedAt else '-' }}</td>
+                    <td>
+                        <button class="btn btn-sm btn-danger" onclick="deletePackage('{{ pkg._id }}')">
+                            🗑 Sil
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            {% else %}
+                <tr>
+                    <td colspan="6" style="text-align: center; padding: 20px; opacity: 0.6;">
+                        Henüz bypass paketi eklenmemiş
+                    </td>
+                </tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Add Modal -->
+<div id="addModal" class="modal">
+    <div class="modal-content modal-large">
+        <div class="modal-header">
+            <h3>Yeni Bypass Paketi Ekle</h3>
+            <button class="modal-close" onclick="document.getElementById('addModal').classList.remove('active')">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label>Paket Adı</label>
+                <input type="text" id="packageName" placeholder="Örn: SteamFix 2024" required>
+            </div>
+            <div class="form-group">
+                <label>Versiyon</label>
+                <input type="text" id="version" placeholder="Örn: 1.0.5" required>
+            </div>
+            <div class="form-group">
+                <label>İndirme Linki</label>
+                <input type="url" id="downloadUrl" placeholder="https://..." required>
+            </div>
+            <div class="form-group">
+                <label>Açıklama (Opsiyonel)</label>
+                <textarea id="description" rows="3" placeholder="Paket açıklaması..."></textarea>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="document.getElementById('addModal').classList.remove('active')">İptal</button>
+            <button class="btn btn-primary" onclick="addPackage()">Ekle</button>
+        </div>
+    </div>
+</div>
+
+<script>
+function handleSearch() {
+    const searchValue = document.getElementById('packageSearch').value.toLowerCase();
+    const rows = document.querySelectorAll('#packagesTableBody tr');
+    
+    rows.forEach(row => {
+        const text = row.textContent.toLowerCase();
+        row.style.display = text.includes(searchValue) ? '' : 'none';
+    });
+}
+
+async function addPackage() {
+    const packageName = document.getElementById('packageName').value.trim();
+    const version = document.getElementById('version').value.trim();
+    const downloadUrl = document.getElementById('downloadUrl').value.trim();
+    const description = document.getElementById('description').value.trim();
+    
+    if (!packageName || !version || !downloadUrl) {
+        alert('Paket adı, versiyon ve indirme linki gerekli!');
+        return;
+    }
+    
+    try {
+        const res = await fetch('/bypass-games/add', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                packageName: packageName,
+                version: version,
+                downloadUrl: downloadUrl,
+                description: description
+            })
+        });
+        const data = await res.json();
+        
+        if (data.success) {
+            alert('Bypass paketi eklendi!');
+            location.reload();
+        } else {
+            alert('Hata: ' + data.message);
+        }
+    } catch (e) {
+        alert('İstek hatası: ' + e);
+    }
+}
+
+async function deletePackage(packageId) {
+    if (!confirm('Bu bypass paketini silmek istediğinizden emin misiniz?')) return;
+    
+    try {
+        const res = await fetch(`/bypass-games/delete/${packageId}`, { method: 'POST' });
+        const data = await res.json();
+        
+        if (data.success) {
+            alert('Bypass paketi silindi!');
+            location.reload();
+        } else {
+            alert('Hata: ' + data.message);
+        }
+    } catch (e) {
+        alert('İstek hatası');
+    }
+}
+</script>
+{% endblock %}
